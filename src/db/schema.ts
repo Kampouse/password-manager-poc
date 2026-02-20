@@ -68,3 +68,26 @@ export const nearAccount = sqliteTable("nearAccount", {
   createdAt: integer("createdAt", { mode: "timestamp" }).notNull(),
   updatedAt: integer("updatedAt", { mode: "timestamp" }),
 });
+
+// Password Manager - stores metadata for encrypted passwords
+// Actual encrypted passwords are stored in NEAR FastKV with end-to-end encryption
+export const passwordEntry = sqliteTable("passwordEntry", {
+  id: text("id").primaryKey(),
+  userId: text("userId")
+    .notNull()
+    .references(() => user.id, { onDelete: "cascade" }),
+  // FastKV key path - used to retrieve the encrypted password from NEAR
+  fastkvKey: text("fastkvKey").notNull().unique(),
+  // Metadata only - actual values stored encrypted in FastKV
+  title: text("title").notNull(),
+  website: text("website"),
+  username: text("username").notNull(),
+  category: text("category").default("general"),
+  // Security tracking
+  passwordStrength: text("passwordStrength"), // weak, fair, good, strong
+  lastModified: integer("lastModified", { mode: "timestamp" }).notNull(),
+  createdAt: integer("createdAt", { mode: "timestamp" }).notNull(),
+  // Expiry tracking
+  expiresAt: integer("expiresAt", { mode: "timestamp" }),
+  notes: text("notes"),
+});

@@ -1,107 +1,28 @@
 import { Link } from '@tanstack/react-router';
 import NearLogo from '@/assets/near-logo.svg';
-import { authClient } from '@/lib/auth-client';
-import { useState, useEffect } from 'react';
+import { useNearWallet } from '@/hooks/useNearWallet';
+import { hotConnector } from '@/lib/connector';
+import { WalletType } from '@hot-labs/kit';
 
 export const Navigation = () => {
-  const [session, setSession] = useState<any>(null);
-  const [isConnectingWallet, setIsConnectingWallet] = useState(false);
-  const [isSigningIn, setIsSigningIn] = useState(false);
-  const [accountId, setAccountId] = useState<string | null>(null);
-  const [isLoadingSession, setIsLoadingSession] = useState(true);
+  const { signedAccountId, connect, disconnect, loading } = useNearWallet();
 
-  const refreshSession = async () => {
-    setIsLoadingSession(true);
-    try {
-      const result = await authClient.getSession();
-      setSession(result.data);
-    } catch (error) {
-      console.error('Failed to fetch session:', error);
-    } finally {
-      setIsLoadingSession(false);
+  const handleWalletAction = async () => {
+    if (signedAccountId) {
+      await disconnect();
+    } else {
+      await connect();
     }
-  };
-
-  useEffect(() => {
-    // Get initial session and account ID
-    refreshSession();
-    setAccountId(authClient.near.getAccountId());
-
-    // Subscribe to session changes
-    const unsub = authClient.useSession.subscribe((s) => {
-      setSession(s.data);
-    });
-    return unsub;
-  }, []);
-
-  const handleWalletConnect = async () => {
-    setIsConnectingWallet(true);
-    try {
-      await authClient.requestSignIn.near(
-        { recipient: "near-starter-kit.pages.dev" },
-        {
-          onSuccess: () => {
-            setIsConnectingWallet(false);
-            setAccountId(authClient.near.getAccountId());
-          },
-          onError: (error) => {
-            setIsConnectingWallet(false);
-            console.error('Wallet connection failed:', error.message);
-          },
-        }
-      );
-    } catch (error) {
-      setIsConnectingWallet(false);
-      console.error('Wallet connection error:', error);
-    }
-  };
-
-  const handleSignIn = async () => {
-    setIsSigningIn(true);
-    try {
-      await authClient.signIn.near(
-        { recipient: "near-starter-kit.pages.dev" },
-        {
-          onSuccess: async () => {
-            // Refresh session after successful sign-in
-            await refreshSession();
-            setIsSigningIn(false);
-          },
-          onError: (error) => {
-            setIsSigningIn(false);
-            console.error('Sign in failed:', error.message);
-          },
-        }
-      );
-    } catch (error) {
-      setIsSigningIn(false);
-      console.error('Sign in error:', error);
-    }
-  };
-
-  const handleSignOut = async () => {
-    await authClient.signOut();
-    setSession(null);
-    setAccountId(null);
   };
 
   const getButtonLabel = () => {
-    if (isLoadingSession) return 'Loading...';
-    if (isConnectingWallet) return 'Connecting...';
-    if (isSigningIn) return 'Signing in...';
-    if (session) return 'Sign out';
-    if (accountId) return `Sign in with ${accountId}`;
-    return 'Connect Wallet';
-  };
-
-  const handleAction = () => {
-    if (session) {
-      handleSignOut();
-    } else if (accountId) {
-      handleSignIn();
-    } else {
-      handleWalletConnect();
+    if (loading) return 'Connecting...';
+    if (signedAccountId) {
+      // Truncate address for display
+      const shortAddress = `${signedAccountId.slice(0, 6)}...${signedAccountId.slice(-4)}`;
+      return shortAddress;
     }
+    return 'Connect Wallet';
   };
 
   return (
@@ -117,11 +38,29 @@ export const Navigation = () => {
           />
         </Link>
         <div className="ml-auto flex items-center gap-3 pt-1">
+          <Link
+            to="/"
+            className="text-[rgb(var(--foreground-rgb))]/80 hover:text-[rgb(0,192,139)] transition-colors px-3 py-2 rounded-lg hover:bg-[rgb(var(--card-rgb))]"
+          >
+            Home
+          </Link>
+          {signedAccountId && (
+            <Link
+              to="/app"
+              className="text-[rgb(var(--foreground-rgb))]/80 hover:text-[rgb(0,192,139)] transition-colors px-3 py-2 rounded-lg hover:bg-[rgb(var(--card-rgb))]"
+            >
+              Password Manager
+            </Link>
+          )}
           <button
             type="button"
-            className="rounded bg-[rgb(0,192,139)] px-4 py-2 text-white transition-colors hover:bg-[rgb(0,169,125)] disabled:opacity-50 disabled:cursor-not-allowed"
-            onClick={handleAction}
-            disabled={isConnectingWallet || isSigningIn || isLoadingSession}
+            className={`rounded px-4 py-2 text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
+              signedAccountId
+                ? 'bg-[rgb(var(--card-border-rgb))] hover:bg-[rgb(var(--card-rgb))]'
+                : 'bg-[rgb(0,192,139)] hover:bg-[rgb(0,169,125)]'
+            }`}
+            onClick={handleWalletAction}
+            disabled={loading}
           >
             {getButtonLabel()}
           </button>
